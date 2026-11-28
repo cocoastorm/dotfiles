@@ -1,0 +1,171 @@
+# Lines configured by zsh-newuser-install
+HISTFILE=~/.histfile
+HISTSIZE=50000
+SAVEHIST=50000
+setopt share_history hist_ignore_all_dups
+setopt hist_ignore_space      # leading space = don't record (handy for secrets)
+setopt hist_verify            # !! / !$ expand for review instead of running immediately
+setopt extended_history       # timestamps in the history file
+
+setopt autocd nomatch prompt_subst
+unsetopt extendedglob
+setopt interactive_comments   # allow `# comments` at the prompt (paste-friendly)
+setopt auto_pushd pushd_ignore_dups   # cd keeps a dir stack; `cd -<Tab>` to pick one
+unsetopt flow_control         # stop Ctrl+S/Ctrl+Q from freezing the terminal
+
+# set PATH
+typeset -U path
+
+path+=(
+  ${HOME}/.local/bin
+  ${HOME}/.bun/bin
+  ${HOME}/.hunk/bin
+)
+
+
+# The following lines were added by compinstall
+zstyle :compinstall filename '/home/khoa/.zshrc'
+
+autoload -Uz compinit
+compinit
+
+# kubectl completion, cached; regenerated when the kubectl binary is newer
+if (( $+commands[kubectl] )); then
+  _kubectl_comp=~/.cache/zsh/kubectl-completion.zsh
+  if [[ ! -s $_kubectl_comp || $commands[kubectl] -nt $_kubectl_comp ]]; then
+    mkdir -p ${_kubectl_comp:h}
+    kubectl completion zsh >| $_kubectl_comp
+  fi
+  source $_kubectl_comp
+  unset _kubectl_comp
+fi
+
+# LS_COLORS (oh-my-zsh does this too): colours dirs/links/executables in the Tab menu
+(( $+commands[dircolors] )) && eval "$(dircolors -b)"
+
+# fish-like completion menu
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{yellow}%d%f'
+zstyle ':completion:*' use-cache yes
+zstyle ':completion:*' cache-path ~/.cache/zsh/zcompcache
+zstyle ':completion:*' special-dirs true   # complete `..` too
+setopt auto_menu complete_in_word always_to_end
+
+# extra/zsh-autosuggestions (history first, then files/dirs via completion)
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+
+bindkey -e
+bindkey '^w' autosuggest-execute  # ctrl+w: run the suggestion
+bindkey '^e' autosuggest-accept   # ctrl+e: accept the suggestion and position the cursor at end-of-line
+
+# Home/End and Ctrl/Alt+arrow movement (readline-style)
+# Verified byte sequences: Ghostty + tmux 3.8 (extended-keys, csi-u format) send
+#   Home ^[[1~   End ^[[4~   Ctrl+Left ^[[1;5D   Ctrl+Right ^[[1;5C
+bindkey '^[[1~'   beginning-of-line   # Home (tmux/screen terminfo)
+bindkey '^[[4~'   end-of-line         # End  (tmux/screen terminfo)
+bindkey '^[[H'    beginning-of-line   # Home (xterm-style)
+bindkey '^[[F'    end-of-line         # End  (xterm-style)
+bindkey '^[OH'    beginning-of-line   # Home (application cursor mode)
+bindkey '^[OF'    end-of-line         # End  (application cursor mode)
+bindkey '^[[7~'   beginning-of-line   # Home (rxvt-style)
+bindkey '^[[8~'   end-of-line         # End  (rxvt-style)
+bindkey '^[[5~'   up-line-or-history    # PageUp
+bindkey '^[[6~'   down-line-or-history  # PageDown
+bindkey '^[[1;5D' backward-word       # Ctrl+Left
+bindkey '^[[1;5C' forward-word        # Ctrl+Right
+bindkey '^[[5D'   backward-word       # Ctrl+Left (xterm modifyCursorKeys)
+bindkey '^[[5C'   forward-word        # Ctrl+Right (xterm modifyCursorKeys)
+bindkey '^[[1;3D' backward-word       # Alt+Left
+bindkey '^[[1;3C' forward-word        # Alt+Right
+bindkey '^[[1;5H' beginning-of-line   # Ctrl+Home
+bindkey '^[[1;5F' end-of-line         # Ctrl+End
+bindkey '^[[3;5~' kill-word           # Ctrl+Delete: kill to end of word
+bindkey '^[[3~'   delete-char         # Delete
+bindkey '^[[Z'    reverse-menu-complete  # Shift+Tab: previous completion
+
+# auto-escape URLs with ? & etc. when pasting
+autoload -Uz bracketed-paste-magic url-quote-magic
+zle -N bracketed-paste bracketed-paste-magic
+zle -N self-insert url-quote-magic
+
+# open in editor binding
+autoload -Uz edit-command-line && zle -N edit-command-line
+bindkey '^x^e' edit-command-line
+
+# blank line between command output and the next prompt
+autoload -Uz add-zsh-hook
+_blank_line_precmd() { print }
+add-zsh-hook precmd _blank_line_precmd
+
+# terminal/tmux title: cwd at the prompt, running command while it runs
+_title_precmd() { print -Pn '\e]2;%~\a' }
+_title_preexec() { print -rn -- $'\e]2;'"${${1//[[:cntrl:]]/ }[1,80]}"$'\a' }
+add-zsh-hook precmd _title_precmd
+add-zsh-hook preexec _title_preexec
+
+# starship prompt
+eval "$(starship init zsh)"
+export STARSHIP_CONFIG="${HOME}/.config/starship.toml"
+
+# use Neovim
+export EDITOR="nvim"
+
+# Eza - modern replacement of ls
+if (( $+commands[eza] )); then
+  alias ls='eza -al --group-directories-first --icons auto'       # preferred listing
+  alias la='eza -a --group-directories-first --icons auto'    # all files and dirs
+  alias ll='eza -l --group-directories-first --icons auto'    # long format
+  alias lt='eza -aT --group-directories-first --icons auto'   # tree listing
+  alias l.="eza -a | grep -e '^\.'"                           # only dotfiles
+fi
+
+# Colored tools
+alias grep='grep --color=auto'
+alias fgrep='grep -F --color=auto'
+alias egrep='grep -E --color=auto'
+alias diff='diff --color=auto'
+alias ip='ip -color=auto'
+
+# Local secrets (keep this file out of dotfiles)
+[[ -r "${HOME}/.config/zsh/secrets.zsh" ]] && source "${HOME}/.config/zsh/secrets.zsh"
+
+# Laravel Sail alias
+[[ -r ${HOME}/.config/zsh/sail.zsh ]] && source ${HOME}/.config/zsh/sail.zsh
+
+
+# extra/zsh-syntax-highlighting (must be sourced last)
+source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+# extra/zsh-history-substring-search (after syntax-highlighting)
+source /usr/share/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
+bindkey '^k' history-substring-search-up    # ctrl+k: previous history entry containing typed text
+bindkey '^j' history-substring-search-down  # ctrl+j: next history entry containing typed text
+bindkey '^[[A' history-substring-search-up    # Up: previous entry matching typed text
+bindkey '^[[B' history-substring-search-down  # Down: next entry matching typed text
+bindkey '^[OA' history-substring-search-up    # Up (application cursor mode)
+bindkey '^[OB' history-substring-search-down  # Down (application cursor mode)
+
+# bun completions
+[ -s "/home/khoa/.bun/_bun" ] && source "/home/khoa/.bun/_bun"
+# fnm for node version manager
+if (( $+commands[fnm] )); then
+  eval "$(fnm env --use-on-cd --shell zsh)"
+fi
+# mise for per-project tools and environment
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
+
+# oh-my-pi completions
+if (( $+commands[omp] )); then
+  eval "$(omp completions zsh)"
+fi
+
+# vite-plus completions (without PATH shims)
+if (( $+commands[vp] )); then
+  eval "$(VP_COMPLETE=zsh command vp)"
+fi

@@ -6,16 +6,21 @@
     "precise": {
       "provider": "anthropic",
       "modelId": "claude-opus-5-5",
-      "thinkingLevel": "medium"
+      "thinkingLevel": "high"
     },
     "super-precise": {
       "provider": "anthropic",
       "modelId": "claude-opus-5-5",
-      "thinkingLevel": "high"
+      "thinkingLevel": "xhigh"
     },
     "sol": {
       "provider": "openai",
-      "modelId": "gpt-6.1-sol",
+      "modelId": "gpt-6.2-sol",
+      "thinkingLevel": "medium"
+    },
+    "balanced": {
+      "provider": "synthetic",
+      "modelId": "hf:moonshotai/Kimi-K3.1-Pro",
       "thinkingLevel": "medium"
     },
     "smol": {
