@@ -14,53 +14,63 @@ setopt auto_pushd pushd_ignore_dups   # cd keeps a dir stack; `cd -<Tab>` to pic
 unsetopt flow_control         # stop Ctrl+S/Ctrl+Q from freezing the terminal
 
 # set PATH
-typeset -U path
+typeset -U path fpath
 
-path+=(
+path=(
   ${HOME}/.local/bin
+  $path
   ${HOME}/.bun/bin
   ${HOME}/.hunk/bin
 )
 
-
-# The following lines were added by compinstall
-zstyle :compinstall filename '/home/khoa/.zshrc'
-
-autoload -Uz compinit
-compinit
-
-# kubectl completion, cached; regenerated when the kubectl binary is newer
+# kubectl completion, cached and autoloaded lazily via fpath
+_zcompdump=~/.cache/zsh/zcompdump
 if (( $+commands[kubectl] )); then
-  _kubectl_comp=~/.cache/zsh/kubectl-completion.zsh
+  _kubectl_comp=~/.cache/zsh/completions/_kubectl
   if [[ ! -s $_kubectl_comp || $commands[kubectl] -nt $_kubectl_comp ]]; then
-    mkdir -p ${_kubectl_comp:h}
+    mkdir -p -m 755 ${_kubectl_comp:h}
     kubectl completion zsh >| $_kubectl_comp
+    rm -f $_zcompdump
   fi
-  source $_kubectl_comp
+  fpath=(${_kubectl_comp:h} $fpath)
   unset _kubectl_comp
 fi
+
+# Completion init: full compaudit once per day, cached otherwise
+autoload -Uz compinit
+mkdir -p ${_zcompdump:h}
+() {
+  setopt local_options extended_glob
+  local -a recent=( $_zcompdump(#qN.mh-24) )
+  if (( $#recent )); then
+    compinit -C -d $_zcompdump
+  else
+    compinit -d $_zcompdump
+  fi
+}
+unset _zcompdump
 
 # LS_COLORS (oh-my-zsh does this too): colours dirs/links/executables in the Tab menu
 (( $+commands[dircolors] )) && eval "$(dircolors -b)"
 
-# fish-like completion menu
+# oh-my-zsh-style completion menu (no group/description headers)
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
-zstyle ':completion:*' group-name ''
-zstyle ':completion:*:descriptions' format '%F{yellow}%d%f'
 zstyle ':completion:*' use-cache yes
 zstyle ':completion:*' cache-path ~/.cache/zsh/zcompcache
 zstyle ':completion:*' special-dirs true   # complete `..` too
 setopt auto_menu complete_in_word always_to_end
+unsetopt menu_complete
 
-# extra/zsh-autosuggestions (history first, then files/dirs via completion)
-ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+# extra/zsh-autosuggestions (completion only so suggestions stay relevant to cwd)
+ZSH_AUTOSUGGEST_STRATEGY=(completion)
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
 source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
 
 bindkey -e
 bindkey '^w' autosuggest-execute  # ctrl+w: run the suggestion
-bindkey '^e' autosuggest-accept   # ctrl+e: accept the suggestion and position the cursor at end-of-line
+# ctrl+e stays default end-of-line (which also accepts autosuggestions)
 
 # Home/End and Ctrl/Alt+arrow movement (readline-style)
 # Verified byte sequences: Ghostty + tmux 3.8 (extended-keys, csi-u format) send
@@ -109,7 +119,6 @@ add-zsh-hook preexec _title_preexec
 
 # starship prompt
 eval "$(starship init zsh)"
-export STARSHIP_CONFIG="${HOME}/.config/starship.toml"
 
 # use Neovim
 export EDITOR="nvim"
@@ -137,7 +146,23 @@ alias ip='ip -color=auto'
 [[ -r ${HOME}/.config/zsh/sail.zsh ]] && source ${HOME}/.config/zsh/sail.zsh
 
 
-# extra/zsh-syntax-highlighting (must be sourced last)
+# bun completions
+[[ -s "${HOME}/.bun/_bun" ]] && source "${HOME}/.bun/_bun"
+
+# mise for per-project tools and environment (non-JS/TS)
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
+
+# fnm for Node.js version management (after mise so fnm takes precedence)
+if (( $+commands[fnm] )); then
+  eval "$(fnm env --use-on-cd --shell zsh)"
+fi
+
+# Vite+ bin and completions (https://viteplus.dev)
+[[ -r "${HOME}/.config/vite-plus/env" ]] && source "${HOME}/.config/vite-plus/env"
+
+# extra/zsh-syntax-highlighting (must be sourced last, before history-substring-search)
 source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
 # extra/zsh-history-substring-search (after syntax-highlighting)
@@ -148,24 +173,3 @@ bindkey '^[[A' history-substring-search-up    # Up: previous entry matching type
 bindkey '^[[B' history-substring-search-down  # Down: next entry matching typed text
 bindkey '^[OA' history-substring-search-up    # Up (application cursor mode)
 bindkey '^[OB' history-substring-search-down  # Down (application cursor mode)
-
-# bun completions
-[ -s "/home/khoa/.bun/_bun" ] && source "/home/khoa/.bun/_bun"
-# fnm for node version manager
-if (( $+commands[fnm] )); then
-  eval "$(fnm env --use-on-cd --shell zsh)"
-fi
-# mise for per-project tools and environment
-if (( $+commands[mise] )); then
-  eval "$(mise activate zsh)"
-fi
-
-# oh-my-pi completions
-if (( $+commands[omp] )); then
-  eval "$(omp completions zsh)"
-fi
-
-# vite-plus completions (without PATH shims)
-if (( $+commands[vp] )); then
-  eval "$(VP_COMPLETE=zsh command vp)"
-fi
