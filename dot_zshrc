@@ -149,18 +149,18 @@ alias ip='ip -color=auto'
 # bun completions
 [[ -s "${HOME}/.bun/_bun" ]] && source "${HOME}/.bun/_bun"
 
-# mise for per-project tools and environment (non-JS/TS)
-if (( $+commands[mise] )); then
-  eval "$(mise activate zsh)"
-fi
-
-# fnm for Node.js version management (after mise so fnm takes precedence)
+# fnm for Node.js version management
 if (( $+commands[fnm] )); then
   eval "$(fnm env --use-on-cd --shell zsh)"
 fi
 
 # Vite+ bin and completions (https://viteplus.dev)
 [[ -r "${HOME}/.config/vite-plus/env" ]] && source "${HOME}/.config/vite-plus/env"
+
+# mise for per-project tools and environment (non-JS/TS; runs after fnm/vite-plus so __MISE_ZSH_ACTIVATE_PATH matches)
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
 
 # extra/zsh-syntax-highlighting (must be sourced last, before history-substring-search)
 source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh

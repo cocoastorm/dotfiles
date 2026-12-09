@@ -1,0 +1,6 @@
+[tools]
+helm = "latest"
+
+[settings]
+activate_shims = false
+disable_tools = ["node", "bun", "deno", "npm", "pnpm", "yarn"]
