@@ -157,8 +157,10 @@ fi
 # Vite+ bin and completions (https://viteplus.dev)
 [[ -r "${HOME}/.config/vite-plus/env" ]] && source "${HOME}/.config/vite-plus/env"
 
-# mise for per-project tools and environment (non-JS/TS; runs after fnm/vite-plus so __MISE_ZSH_ACTIVATE_PATH matches)
+# mise for per-project tools and environment (non-JS/TS; runs after fnm/vite-plus)
 if (( $+commands[mise] )); then
+  # An inherited mise baseline can restore the parent shell's PATH, dropping this shell's fnm entry.
+  unset __MISE_ORIG_PATH
   eval "$(mise activate zsh)"
 fi
 
